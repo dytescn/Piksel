@@ -27,15 +27,12 @@ jobs:
           - os: windows-latest
             platform: windows
             binary: piksel.exe
-            artifact: piksel.exe
           - os: ubuntu-24.04
             platform: linux
             binary: piksel
-            artifact: piksel.bin
           - os: macos-latest
             platform: macos
             binary: piksel
-            artifact: piksel.app
 
     steps:
       - name: Checkout repository
@@ -112,59 +109,45 @@ jobs:
             echo "::error title=cargo build (${RUNNER_OS})::${line}"
           done
 
-      - name: Prepare upload directory
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p upload
-          cp "target/release/${{ matrix.binary }}" "upload/${{ matrix.artifact }}"
-          ls -l upload
-
-      - name: Upload binary to UpYun S3
-        uses: shallwefootball/s3-upload-action@master
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
-          aws_key_id: ${{ secrets.UPYUN_API_KEY }}
-          aws_secret_access_key: ${{ secrets.UPYUN_API_SECRET }}
-          aws_bucket: ${{ secrets.UPYUN_BUCKET }}
-          source_dir: upload
-          destination_dir: ${{ steps.version.outputs.type }}/${{ steps.version.outputs.project }}/${{ steps.version.outputs.version }}/${{ matrix.platform }}
-          endpoint: ${{ secrets.UPYUN_ENDPOINT || 'https://s3.api.upyun.com' }}
+          name: piksel-${{ matrix.platform }}
+          path: target/release/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 1
 
-  publish-manifest:
-    name: Publish manifest
+  publish:
+    name: Publish ${{ matrix.platform }}
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      # 各平台发布会更新同一份 dytes.json / packages.json，串行执行以避免
+      # read-modify-write 互相覆盖 checksums。
+      max-parallel: 1
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-24.04
+            platform: linux
+          - os: macos-latest
+            platform: macos
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Read package info
-        id: package
-        shell: bash
-        run: |
-          set -euo pipefail
-          project=$(node -p "require('./dytes.json').name")
-          version=$(node -p "require('./dytes.json').version")
-          pkg_type=$(node -p "require('./dytes.json').type")
-          echo "project=$project" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "type=$pkg_type" >> "$GITHUB_OUTPUT"
-
-      - name: Prepare manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p upload-manifest
-          cp dytes.json upload-manifest/dytes.json
-          ls -l upload-manifest
-
-      - name: Upload manifest to UpYun S3
-        uses: shallwefootball/s3-upload-action@master
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
         with:
-          aws_key_id: ${{ secrets.UPYUN_API_KEY }}
-          aws_secret_access_key: ${{ secrets.UPYUN_API_SECRET }}
-          aws_bucket: ${{ secrets.UPYUN_BUCKET }}
-          source_dir: upload-manifest
-          destination_dir: ${{ steps.package.outputs.type }}/${{ steps.package.outputs.project }}
-          endpoint: ${{ secrets.UPYUN_ENDPOINT || 'https://s3.api.upyun.com' }}
+          name: piksel-${{ matrix.platform }}
+          path: target/release
+
+      - name: Publish with dytes
+        uses: dytescn/dytes@v0.2.35
+        with:
+          command: publish
+          args: --force
+          dir: .

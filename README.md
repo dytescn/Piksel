@@ -133,13 +133,8 @@ git push origin v1.1.41
 
 流程：
 
-1. `build` 矩阵并行构建 Windows / macOS / Linux，并上传二进制到对象存储：
-
-   ```text
-   core/piksel/<version>/windows|linux|macos
-   ```
-
-2. `publish-manifest` 在三个平台全部构建成功后，上传 `dytes.json` 到 `core/piksel/dytes.json`（构建失败不会覆盖线上清单）。
+1. `build` 矩阵并行构建 Windows / macOS / Linux，产物作为 GitHub Actions artifact 暂存。
+2. `publish` 矩阵在三个平台全部构建成功后，按平台串行调用 [`dytescn/dytes`](https://github.com/dytescn/dytes) Action 执行 `dytes publish`，上传产物、`dytes.json` 与 `packages.json` 到 `core/piksel/...`（使用 dytes 内置的官方 S3 凭据，不再需要 `UPYUN_*` secrets）。
 
 构建前会校验：
 

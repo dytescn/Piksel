@@ -8,6 +8,7 @@
   ],
   "author": "funxdata",
   "type": "core",
+  "uuid": "6f5604ea-808a-4eea-b4cc-24815a1e8121",
   "license": "MIT",
   "dependencies-core": {
     "cyctron": "1.0.18"
