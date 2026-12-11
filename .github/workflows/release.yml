@@ -77,10 +77,10 @@ jobs:
           echo "manifest=$version cargo=$cargo_version"
           test "$version" = "$cargo_version"
 
-          # Piksel 是桌面应用：类型必须是 app，发布路径才会是
-          # app/piksel/...；旧版本客户端只读取该路径。改成 core 会导致
-          # 已安装版本无法通过 dytes update 升级（见 issue #2）。
-          test "$pkg_type" = "app"
+          # Piksel 作为 core 包发布，发布路径为 core/piksel/...。
+          # 注意：仍使用 app 路径的旧客户端需要通过 dytes 侧的兼容
+          # 路径迁移才能继续升级。
+          test "$pkg_type" = "core"
 
           # tag 发布时，tag 名必须与版本一致（v1.1.35）
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then

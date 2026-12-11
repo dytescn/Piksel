@@ -102,7 +102,7 @@ piksel/
 {
   "name": "piksel",
   "version": "1.1.41",
-  "type": "app",
+  "type": "core",
   "dependencies-core": { "cyctron": "1.0.18" },
   "dependencies-sys": { "chatllm": "0.2.7", "ostfil": "1.0.5", "database": "1.0.6", "sysinfo": "0.1.3" },
   "dependencies-web": { "init": "1.0.24", "pages": "1.0.1", "stylesheet": "1.0.4", "chat_ui": "1.0.18", "setting": "1.0.14" },
@@ -113,7 +113,7 @@ piksel/
 }
 ```
 
-- `type`：Piksel 是桌面应用，必须为 `app`；发布路径与旧版本客户端的更新检查都依赖 `app/piksel/...`。
+- `type`：Piksel 作为 `core` 包发布，发布路径为 `core/piksel/...`；仍使用 `app/` 路径的旧客户端需要 dytes 侧的兼容迁移。
 - `dependencies-core` / `dependencies-sys` / `dependencies-web`：安装时由 `dytes` 解析并拉取。
 - `dytes` 自身不是 Piksel 的依赖：它作为全局工具从 PATH 调用，因此不写入 `dependencies-*`。
 - `exports`：发布时把构建产物映射到包内路径。
@@ -136,10 +136,10 @@ git push origin v1.1.41
 1. `build` 矩阵并行构建 Windows / macOS / Linux，并上传二进制到对象存储：
 
    ```text
-   app/piksel/<version>/windows|linux|macos
+   core/piksel/<version>/windows|linux|macos
    ```
 
-2. `publish-manifest` 在三个平台全部构建成功后，上传 `dytes.json` 到 `app/piksel/dytes.json`（构建失败不会覆盖线上清单）。
+2. `publish-manifest` 在三个平台全部构建成功后，上传 `dytes.json` 到 `core/piksel/dytes.json`（构建失败不会覆盖线上清单）。
 
 构建前会校验：
 

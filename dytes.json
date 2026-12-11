@@ -7,7 +7,7 @@
     "management"
   ],
   "author": "funxdata",
-  "type": "app",
+  "type": "core",
   "license": "MIT",
   "dependencies-core": {
     "cyctron": "1.0.18"
