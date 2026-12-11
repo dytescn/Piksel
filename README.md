@@ -29,7 +29,7 @@ Piksel 是一个用 Rust 编写的轻量桌面容器：它只负责**原生窗�
 
 - **原生窗口 + WebView**：基于 `winit` + `wry`，Windows / macOS / Linux 共用一套窗口与尺寸同步逻辑。
 - **单实例运行**：对可执行文件目录下的 `run.pid` 加独占文件锁（Unix `flock`、Windows 独占共享模式），进程退出时由系统自动释放；不支持文件锁的文件系统回退到 PID 存活检测，避免 PID 复用时误判。
-- **启动自更新**：启动时在后台执行全局 `dytes update --check`，仅当确有更新时才打开 `dytes update --gui` 图形窗口；依赖已最新时不再每次启动弹窗。
+- **启动自更新**：启动时在后台执行全局 `dytes update --check`，仅当确有更新时才打开 `dytes update --gui` 图形窗口；依赖已最新时不再每次启动弹窗。更新完成后若自身可执行文件被替换，Piksel 会清理 `cyctron` 并自动重启以加载新版本。
 - **dytes 缺失提示**：启动时检测 PATH 中的全局 `dytes`，未安装则弹出原生提示框，用户确认后执行官方脚本（macOS / Linux 为 `curl -fsSL https://www.dytes.cn/install.sh | sh`，Windows 为 `irm https://www.dytes.cn/install.ps1 | iex`）。
 - **服务托管**：以子进程方式运行 `cyctron start`；Windows 下不弹出控制台窗口，主进程退出时终止并回收该子进程。
 - **注入桌面标识**：向页面注入 `window.Piksel_DESKTOP = true`，Web 层可据此启用桌面端行为。
@@ -46,7 +46,7 @@ Piksel/
 │   │   ├── app.rs              # 窗口/WebView 生命周期与 resize 同步
 │   │   ├── dytes.rs            # 全局 dytes 定位、启动更新与缺失时的安装提示
 │   │   ├── paths.rs            # 运行时路径：可执行文件目录、run.pid、同级可执行文件
-│   │   └── pid.rs              # PidManager：单实例锁、更新、cyctron 托管
+│   │   └── pid.rs              # PidManager：单实例锁与 cyctron 托管
 │   ├── application/
 │   │   ├── browser.rs          # 创建 WebView（URL、注入脚本）
 │   │   └── vindu.rs            # 窗口创建入口（转交 platform）

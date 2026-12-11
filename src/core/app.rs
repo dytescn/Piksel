@@ -10,15 +10,22 @@ use wry::{Rect, WebView};
 #[cfg(target_os = "linux")]
 use winit::event_loop::ControlFlow;
 
-/// 由其他线程（信号处理器轮询线程等）投递到事件循环的事件。
+/// 由其他线程（信号处理器轮询线程、后台更新线程等）投递到事件循环的事件。
 #[derive(Debug, Clone, Copy)]
 pub enum UserEvent {
+    /// 正常退出（SIGINT / SIGTERM / 控制台事件）。
     Exit,
+    /// 自身已被 `dytes update` 更新，退出后重新启动新版本。
+    Restart,
 }
 
 pub struct App {
     window: Option<Window>,
     webview: Option<WebView>,
+    /// 用户在更新完成前已经主动退出（关闭窗口 / 信号），此时不再重启。
+    exit_requested: bool,
+    /// 更新完成后需要拉起新进程。
+    restart_requested: bool,
 }
 
 impl App {
@@ -26,7 +33,14 @@ impl App {
         Self {
             window: None,
             webview: None,
+            exit_requested: false,
+            restart_requested: false,
         }
+    }
+
+    /// 事件循环退出后是否需要重启自身（由 `main` 在清理完成后执行）。
+    pub fn restart_requested(&self) -> bool {
+        self.restart_requested
     }
 
     fn render(&mut self, size: PhysicalSize<u32>) {
@@ -92,6 +106,7 @@ impl ApplicationHandler<UserEvent> for App {
 
         match event {
             WindowEvent::CloseRequested => {
+                self.exit_requested = true;
                 event_loop.exit();
             }
 
@@ -104,8 +119,21 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
-        if matches!(event, UserEvent::Exit) {
-            event_loop.exit();
+        match event {
+            UserEvent::Exit => {
+                self.exit_requested = true;
+                event_loop.exit();
+            }
+            UserEvent::Restart => {
+                // 用户已经在更新完成前关闭了窗口或按下了 Ctrl+C：尊重退出意图，
+                // 不再把应用重新拉起来。
+                if self.exit_requested {
+                    return;
+                }
+                println!("Piksel 已更新，正在重启以加载新版本");
+                self.restart_requested = true;
+                event_loop.exit();
+            }
         }
     }
 

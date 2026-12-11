@@ -7,10 +7,14 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::SystemTime;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
+use winit::event_loop::EventLoopProxy;
+
+use crate::core::app::UserEvent;
 use crate::core::paths;
 use crate::platform;
 
@@ -195,11 +199,48 @@ fn has_project_updates(exe: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// 更新前的本地状态快照。
+///
+/// `dytes update` 更新 Piksel 自身时会同时替换可执行文件并写回 `dytes.json`
+/// 的 `version`。任意一项变化都说明当前进程运行的已经是旧版本。
+#[derive(Debug, PartialEq, Eq)]
+struct LocalSnapshot {
+    version: Option<String>,
+    exe_len: Option<u64>,
+    exe_modified: Option<SystemTime>,
+}
+
+impl LocalSnapshot {
+    fn capture() -> Self {
+        let version = std::fs::read_to_string(paths::app_dir().join("dytes.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| {
+                value
+                    .get("version")
+                    .and_then(|version| version.as_str())
+                    .map(str::to_owned)
+            });
+
+        let exe = std::env::current_exe()
+            .ok()
+            .and_then(|path| std::fs::metadata(path).ok());
+
+        Self {
+            version,
+            exe_len: exe.as_ref().map(|meta| meta.len()),
+            exe_modified: exe.and_then(|meta| meta.modified().ok()),
+        }
+    }
+}
+
 /// 后台检查更新，仅在确有更新时打开 `dytes update --gui` 图形窗口。
 ///
+/// 更新完成后比较更新前后的本地状态；若 Piksel 自身被替换，则通过
+/// `EventLoopProxy` 通知事件循环退出并重启，避免继续运行旧版本。
 /// 更新失败、dytes 缺失或检查失败都只记录日志，不阻塞 Piksel 启动。
-pub fn spawn_background_update() {
-    std::thread::spawn(|| {
+pub fn spawn_background_update(proxy: EventLoopProxy<UserEvent>) {
+    std::thread::spawn(move || {
         let Some(exe) = find_global() else {
             eprintln!("未检测到全局 dytes，跳过启动更新");
             return;
@@ -220,8 +261,21 @@ pub fn spawn_background_update() {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
+
+        let before = LocalSnapshot::capture();
         match cmd.status() {
-            Ok(status) => println!("后台更新完成: {status}"),
+            Ok(status) => {
+                println!("后台更新完成: {status}");
+                if !status.success() {
+                    return;
+                }
+                if LocalSnapshot::capture() != before {
+                    println!("检测到自身已更新，请求重启 Piksel");
+                    if proxy.send_event(UserEvent::Restart).is_err() {
+                        eprintln!("重启请求发送失败，请手动重新启动 Piksel");
+                    }
+                }
+            }
             Err(e) => eprintln!("后台更新失败: {e}"),
         }
     });

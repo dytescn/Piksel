@@ -9,7 +9,6 @@ use std::time::Duration;
 use winit::event_loop::EventLoopProxy;
 
 use crate::core::app::UserEvent;
-use crate::core::dytes;
 use crate::core::paths;
 
 #[cfg(unix)]
@@ -112,9 +111,6 @@ impl PidManager {
         let child = cmd.spawn()?;
         CYCTRON_PID.store(child.id(), Ordering::Release);
         self.child = Some(child);
-
-        // 更新不阻塞窗口创建：放到后台线程，失败只记录日志。
-        dytes::spawn_background_update();
         Ok(())
     }
 
