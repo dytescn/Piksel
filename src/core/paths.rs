@@ -93,7 +93,10 @@ mod tests {
 
         // 无后缀命令入口始终优先于发布产物名。
         std::fs::write(dir.join("cyctron"), b"").unwrap();
-        assert_eq!(find_in_dir(&dir, CYCTRON_CANDIDATES), Some(dir.join("cyctron")));
+        assert_eq!(
+            find_in_dir(&dir, CYCTRON_CANDIDATES),
+            Some(dir.join("cyctron"))
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
