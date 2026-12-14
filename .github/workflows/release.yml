@@ -146,7 +146,7 @@ jobs:
           path: target/release
 
       - name: Publish with dytes
-        uses: dytescn/dytes@v0.2.35
+        uses: dytescn/dytes@v0.3.10
         with:
           command: publish
           args: --force
