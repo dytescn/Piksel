@@ -1,49 +1,52 @@
 {
-  "name": "piksel",
-  "version": "1.1.45",
-  "description": "piksel for apps management",
-  "keywords": [
-    "apps",
-    "management"
-  ],
   "author": "funxdata",
-  "type": "core",
-  "uuid": "6f5604ea-808a-4eea-b4cc-24815a1e8121",
-  "license": "MIT",
+  "auto_update": true,
   "dependencies-core": {
     "cyctron": "1.0.26"
   },
   "dependencies-sys": {
     "chatllm": "0.2.12",
-    "ostfil": "1.0.7",
     "database": "1.0.10",
-    "sysinfo": "0.1.5",
     "material_lib": "1.0.9",
+    "ostfil": "1.0.7",
+    "sysinfo": "0.1.5",
     "workspace_lib": "1.0.8"
   },
   "dependencies-web": {
-    "init": "1.0.29",
-    "pages": "1.1.1",
-    "stylesheet": "1.2.12",
     "chat_ui": "1.0.24",
-    "setting": "1.0.19",
+    "init": "1.0.29",
     "material": "1.0.12",
+    "pages": "1.1.1",
     "plugins": "1.0.17",
+    "setting": "1.0.19",
+    "stylesheet": "1.2.12",
     "workspace": "1.0.13"
   },
+  "description": "piksel for apps management",
   "exports": {
     "./target/release/piksel.exe": "piksel.exe"
   },
+  "keywords": [
+    "apps",
+    "management"
+  ],
+  "license": "MIT",
+  "name": "piksel",
   "platform-exports": {
-    "windows": {
-      "./target/release/piksel.exe": "piksel.exe"
-    },
     "linux": {
       "./target/release/piksel": "piksel.bin"
     },
     "macos": {
       "./target/release/piksel": "piksel.app"
+    },
+    "windows": {
+      "./target/release/piksel.exe": {
+        "file": "piksel.exe",
+        "sha256": "f9ca88dae37bc86764ed33266bc7c55bd26c5de07988aa41b515bc682d437881"
+      }
     }
   },
-  "auto_update": true
+  "type": "core",
+  "uuid": "6f5604ea-808a-4eea-b4cc-24815a1e8121",
+  "version": "1.1.46"
 }

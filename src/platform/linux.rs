@@ -43,7 +43,8 @@ pub fn init() {
 pub fn create_window(event_loop: &ActiveEventLoop) -> Result<Window, winit::error::OsError> {
     let attrs = Window::default_attributes()
         .with_title("Piksel")
-        .with_inner_size(LogicalSize::new(800.0, 600.0));
+        .with_inner_size(LogicalSize::new(800.0, 600.0))
+        .with_min_inner_size(LogicalSize::new(600.0, 400.0));
     event_loop.create_window(attrs)
 }
 
