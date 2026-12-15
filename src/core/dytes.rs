@@ -239,8 +239,29 @@ impl LocalSnapshot {
 /// 更新完成后比较更新前后的本地状态；若 Piksel 自身被替换，则通过
 /// `EventLoopProxy` 通知事件循环退出并重启，避免继续运行旧版本。
 /// 更新失败、dytes 缺失或检查失败都只记录日志，不阻塞 Piksel 启动。
+/// 读取应用目录 dytes.json 的 `auto_update`（缺省 true，与 dytes 保持一致）。
+fn auto_update_enabled() -> bool {
+    let path = paths::app_dir().join("dytes.json");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return true;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return true;
+    };
+    value
+        .get("auto_update")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true)
+}
+
 pub fn spawn_background_update(proxy: EventLoopProxy<UserEvent>) {
     std::thread::spawn(move || {
+        // 遵守应用配置的 auto_update=false，启动时不再执行更新检查/打开更新窗口。
+        if !auto_update_enabled() {
+            println!("auto_update=false，跳过启动更新检查");
+            return;
+        }
+
         let Some(exe) = find_global() else {
             eprintln!("未检测到全局 dytes，跳过启动更新");
             return;
