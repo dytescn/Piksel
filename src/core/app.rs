@@ -3,25 +3,41 @@ use crate::application::vindu;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize, PhysicalSize};
 use winit::event::WindowEvent;
-use winit::event_loop::ActiveEventLoop;
+use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 use wry::{Rect, WebView};
 
 #[cfg(target_os = "linux")]
 use winit::event_loop::ControlFlow;
 
-/// 由其他线程（信号处理器轮询线程、后台更新线程等）投递到事件循环的事件。
-#[derive(Debug, Clone, Copy)]
+/// 系统文件拖放事件：转发给页面（chat_ui 依据它上传附件）。
+#[derive(Debug, Clone)]
+pub enum DragDropKind {
+    Enter,
+    Leave,
+    Drop,
+}
+
+/// 由其他线程（信号处理器轮询线程、后台更新线程、WebView 拖放处理器等）
+/// 投递到事件循环的事件。
+#[derive(Debug, Clone)]
 pub enum UserEvent {
     /// 正常退出（SIGINT / SIGTERM / 控制台事件）。
     Exit,
     /// 自身已被 `dytes update` 更新，退出后重新启动新版本。
     Restart,
+    /// 文件拖入 / 离开 / 落到 WebView，由 `user_event` 派发到页面。
+    DragDrop {
+        kind: DragDropKind,
+        paths: Vec<std::path::PathBuf>,
+    },
 }
 
 pub struct App {
     window: Option<Window>,
     webview: Option<WebView>,
+    /// 事件循环代理：供 WebView 拖放处理器把文件事件投递回事件循环。
+    proxy: EventLoopProxy<UserEvent>,
     /// 用户在更新完成前已经主动退出（关闭窗口 / 信号），此时不再重启。
     exit_requested: bool,
     /// 更新完成后需要拉起新进程。
@@ -29,10 +45,11 @@ pub struct App {
 }
 
 impl App {
-    pub fn new() -> Self {
+    pub fn new(proxy: EventLoopProxy<UserEvent>) -> Self {
         Self {
             window: None,
             webview: None,
+            proxy,
             exit_requested: false,
             restart_requested: false,
         }
@@ -41,6 +58,32 @@ impl App {
     /// 事件循环退出后是否需要重启自身（由 `main` 在清理完成后执行）。
     pub fn restart_requested(&self) -> bool {
         self.restart_requested
+    }
+
+    /// 把系统拖放事件以 `piksel:drag-drop` 自定义事件派发给页面。
+    ///
+    /// WebView2 的默认行为会把拖入的文件当作页面导航，导致 SPA 被替换；
+    /// 由 Rust 侧接管后页面才能拿到真实本地路径并调用 ostfil 上传。
+    fn forward_drag_drop(&self, kind: DragDropKind, paths: Vec<std::path::PathBuf>) {
+        let Some(webview) = self.webview.as_ref() else {
+            return;
+        };
+        let kind = match kind {
+            DragDropKind::Enter => "enter",
+            DragDropKind::Leave => "leave",
+            DragDropKind::Drop => "drop",
+        };
+        let paths: Vec<String> = paths
+            .into_iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        let detail = serde_json::json!({ "kind": kind, "paths": paths });
+        let js = format!(
+            "window.dispatchEvent(new CustomEvent('piksel:drag-drop', {{ detail: {detail} }}));"
+        );
+        if let Err(e) = webview.evaluate_script(&js) {
+            eprintln!("派发拖放事件失败: {e}");
+        }
     }
 
     fn render(&mut self, size: PhysicalSize<u32>) {
@@ -80,7 +123,7 @@ impl ApplicationHandler<UserEvent> for App {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        match browser::create_webview(window) {
+        match browser::create_webview(window, self.proxy.clone()) {
             Ok(webview) => {
                 self.webview = Some(webview);
 
@@ -133,6 +176,9 @@ impl ApplicationHandler<UserEvent> for App {
                 println!("Piksel 已更新，正在重启以加载新版本");
                 self.restart_requested = true;
                 event_loop.exit();
+            }
+            UserEvent::DragDrop { kind, paths } => {
+                self.forward_drag_drop(kind, paths);
             }
         }
     }

@@ -79,7 +79,7 @@ fn run_event_loop(pid_mgr: &mut PidManager) -> Result<bool, Box<dyn std::error::
     // 让 Ctrl+C、kill 都能走正常的退出清理路径。
     pid::setup_exit_handler(event_loop.create_proxy());
 
-    let mut app = App::new();
+    let mut app = App::new(event_loop.create_proxy());
 
     // 启动 cyctron 并托管；失败只记录日志，窗口仍会打开以便显示错误。
     if let Err(e) = pid_mgr.start_cyctron() {
