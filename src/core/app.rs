@@ -1,7 +1,7 @@
 use crate::application::browser;
 use crate::application::vindu;
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalPosition, LogicalSize, PhysicalSize};
+use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
@@ -34,8 +34,10 @@ pub enum UserEvent {
 }
 
 pub struct App {
-    window: Option<Window>,
+    /// 字段顺序决定 drop 顺序：必须让 `webview` 先于 `window` 释放，
+    /// 先关闭 WebView2 controller，再销毁宿主窗口，避免关闭顺序颠倒引发异常。
     webview: Option<WebView>,
+    window: Option<Window>,
     /// 事件循环代理：供 WebView 拖放处理器把文件事件投递回事件循环。
     proxy: EventLoopProxy<UserEvent>,
     /// 用户在更新完成前已经主动退出（关闭窗口 / 信号），此时不再重启。
@@ -47,11 +49,28 @@ pub struct App {
 impl App {
     pub fn new(proxy: EventLoopProxy<UserEvent>) -> Self {
         Self {
-            window: None,
             webview: None,
+            window: None,
             proxy,
             exit_requested: false,
             restart_requested: false,
+        }
+    }
+
+    /// 立即隐藏窗口。
+    ///
+    /// 关闭时先隐藏窗口，避免 WebView2 释放过程中窗口残留在屏幕上露出黑色背景：
+    /// 事件循环退出后 `WebView` 先被释放，`controller.Close()` 会销毁页面内容，
+    /// 而 winit 在 Windows 上销毁窗口只是向已停止的事件循环投递消息，窗口直到
+    /// 进程结束才真正消失，中间会显示一段黑屏。提前隐藏即可让窗口随点击立刻消失。
+    ///
+    /// 隐藏走平台实现（Windows 直接 `ShowWindow(SW_HIDE)`），不走 winit 的
+    /// `Window::set_visible(false)`：winit 在窗口最大化过（尺寸变化过）时，
+    /// 会先 `ShowWindow(SW_MAXIMIZE)` 把窗口重新显示出来再隐藏，关闭瞬间会
+    /// 闪出多出来的窗口区域（黑屏）。
+    fn hide_window(&self) {
+        if let Some(window) = self.window.as_ref() {
+            crate::platform::hide_window(window);
         }
     }
 
@@ -87,17 +106,18 @@ impl App {
     }
 
     fn render(&mut self, size: PhysicalSize<u32>) {
-        let (Some(window), Some(webview)) = (self.window.as_ref(), self.webview.as_ref()) else {
+        let Some(webview) = self.webview.as_ref() else {
             return;
         };
-        let size = size.to_logical::<u32>(window.scale_factor());
+        // 直接用物理像素同步 WebView 边界：原先先转逻辑尺寸再由 wry 换算回物理，
+        // 取整误差会让 WebView 比客户区小，窗口尺寸变化后多出来的部分露出黑色背景。
         let new_bounds = Rect {
-            position: LogicalPosition::new(0, 0).into(),
-            size: LogicalSize::new(size.width, size.height).into(),
+            position: PhysicalPosition::new(0, 0).into(),
+            size: PhysicalSize::new(size.width, size.height).into(),
         };
         match webview.bounds() {
             Ok(current_bounds) => {
-                if current_bounds != new_bounds {
+                if current_bounds.size != new_bounds.size {
                     let _ = webview.set_bounds(new_bounds);
                 }
             }
@@ -137,6 +157,7 @@ impl ApplicationHandler<UserEvent> for App {
             }
             Err(e) => {
                 eprintln!("创建 WebView 失败: {e}");
+                self.hide_window();
                 event_loop.exit();
             }
         }
@@ -150,6 +171,7 @@ impl ApplicationHandler<UserEvent> for App {
         match event {
             WindowEvent::CloseRequested => {
                 self.exit_requested = true;
+                self.hide_window();
                 event_loop.exit();
             }
 
@@ -165,6 +187,7 @@ impl ApplicationHandler<UserEvent> for App {
         match event {
             UserEvent::Exit => {
                 self.exit_requested = true;
+                self.hide_window();
                 event_loop.exit();
             }
             UserEvent::Restart => {
@@ -175,6 +198,7 @@ impl ApplicationHandler<UserEvent> for App {
                 }
                 println!("Piksel 已更新，正在重启以加载新版本");
                 self.restart_requested = true;
+                self.hide_window();
                 event_loop.exit();
             }
             UserEvent::DragDrop { kind, paths } => {

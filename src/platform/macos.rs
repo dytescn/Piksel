@@ -7,6 +7,17 @@ use winit::window::Window;
 /// 平台级初始化。macOS 无需额外处理。
 pub fn init() {}
 
+/// 清理残留 WebView2 进程（仅 Windows 需要，其他平台为空实现）。
+pub fn cleanup_stale_webview2() {}
+
+/// 列出 WebView2 进程命令行（仅 Windows 有实现，其他平台为空）。
+pub fn probe_webview2() {}
+
+/// 立即隐藏窗口。
+pub fn hide_window(window: &Window) {
+    window.set_visible(false);
+}
+
 pub fn create_window(event_loop: &ActiveEventLoop) -> Result<Window, winit::error::OsError> {
     let attrs = Window::default_attributes()
         .with_title("Piksel")

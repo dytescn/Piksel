@@ -19,6 +19,12 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // 调试入口：列出所有 msedgewebview2.exe 进程及其命令行，用于验证残留清理。
+    if std::env::args().any(|arg| arg == "--probe-webview2") {
+        platform::probe_webview2();
+        return Ok(());
+    }
+
     let mut pid_mgr = PidManager::new();
 
     // 原子地获取单实例锁；失败说明已有实例在运行。
@@ -30,6 +36,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // panic 会跳过下面的清理逻辑，用钩子兜底终止 cyctron、删除 PID 文件。
     pid::install_panic_hook();
     println!("Program started, pid: {}", std::process::id());
+
+    // 单实例锁已到手，说明没有其他 Piksel 在运行；此时仍存在的同数据目录
+    // WebView2 进程都是上次被强制结束留下的孤儿，先清掉再创建 WebView，
+    // 避免它们占着用户数据目录把新实例卡成白屏。
+    platform::cleanup_stale_webview2();
 
     // 事件循环内的 panic（例如 winit X11 输入法 focus 失败）会由 panic hook
     // 先清理一次；这里再捕获一层，保证 main 的清理路径一定执行，并返回明确的

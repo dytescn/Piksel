@@ -8,10 +8,10 @@ mod macos;
 mod linux;
 
 #[cfg(target_os = "windows")]
-pub use windows::{create_window, init, prompt_yes_no, show_message};
+pub use windows::{cleanup_stale_webview2, create_window, hide_window, init, probe_webview2, prompt_yes_no, show_message};
 
 #[cfg(target_os = "macos")]
-pub use macos::{create_window, init, prompt_yes_no, show_message};
+pub use macos::{cleanup_stale_webview2, create_window, hide_window, init, probe_webview2, prompt_yes_no, show_message};
 
 #[cfg(target_os = "linux")]
-pub use linux::{create_window, init, prompt_yes_no, show_message};
+pub use linux::{cleanup_stale_webview2, create_window, hide_window, init, probe_webview2, prompt_yes_no, show_message};
