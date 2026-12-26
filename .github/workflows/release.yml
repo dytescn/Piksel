@@ -17,21 +17,30 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
-  build:
-    name: Build ${{ matrix.platform }}
+  publish:
+    name: Publish ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # 各平台发布会更新同一份 dytes.json / packages.json，串行执行以避免
+      # read-modify-write 互相覆盖 checksums。
+      max-parallel: 1
       matrix:
         include:
           - os: windows-latest
-            platform: windows
+            platform: windows_x64
             binary: piksel.exe
           - os: ubuntu-24.04
-            platform: linux
+            platform: linux_x64
             binary: piksel
-          - os: macos-latest
-            platform: macos
+          - os: ubuntu-24.04-arm
+            platform: linux_arm64
+            binary: piksel
+          - os: macos-15-intel
+            platform: macos_x64
+            binary: piksel
+          - os: macos-15
+            platform: macos_arm64
             binary: piksel
 
     steps:
@@ -75,11 +84,9 @@ jobs:
           test "$version" = "$cargo_version"
 
           # Piksel 作为 core 包发布，发布路径为 core/piksel/...。
-          # 注意：仍使用 app 路径的旧客户端需要通过 dytes 侧的兼容
-          # 路径迁移才能继续升级。
           test "$pkg_type" = "core"
 
-          # tag 发布时，tag 名必须与版本一致（v1.1.35）
+          # tag 发布时，tag 名必须与版本一致（v1.1.48）
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             test "v$version" = "$GITHUB_REF_NAME"
           fi
@@ -109,44 +116,10 @@ jobs:
             echo "::error title=cargo build (${RUNNER_OS})::${line}"
           done
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: piksel-${{ matrix.platform }}
-          path: target/release/${{ matrix.binary }}
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    name: Publish ${{ matrix.platform }}
-    needs: build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      # 各平台发布会更新同一份 dytes.json / packages.json，串行执行以避免
-      # read-modify-write 互相覆盖 checksums。
-      max-parallel: 1
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-          - os: ubuntu-24.04
-            platform: linux
-          - os: macos-latest
-            platform: macos
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: piksel-${{ matrix.platform }}
-          path: target/release
-
       - name: Publish with dytes
-        uses: dytescn/dytes@v0.3.10
+        uses: dytescn/dytes@v0.3.14
+        env:
+          DYTES_PLATFORM: ${{ matrix.platform }}
         with:
           command: publish
           args: --force
