@@ -80,8 +80,10 @@ fn run_event_loop(pid_mgr: &mut PidManager) -> Result<bool, Box<dyn std::error::
     core::dytes::ensure_installed();
 
     // 更新完成后重启会带上该变量，跳过一次自动更新检查，避免更新/重启循环。
-    let skip_update = std::env::var_os("PIKSEL_RESTARTED").is_some();
-    if skip_update {
+    // dytes 回调重新拉起时带 `--restarted` 参数，同样跳过一次检查。
+    let restarted_arg = std::env::args().any(|arg| arg == "--restarted");
+    let skip_update = std::env::var_os("PIKSEL_RESTARTED").is_some() || restarted_arg;
+    if std::env::var_os("PIKSEL_RESTARTED").is_some() {
         std::env::remove_var("PIKSEL_RESTARTED");
     }
 

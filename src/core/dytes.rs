@@ -275,6 +275,12 @@ pub fn spawn_background_update(proxy: EventLoopProxy<UserEvent>) {
         println!("Running: {}", exe.display());
         let mut cmd = Command::new(&exe);
         cmd.args(["update", "--gui"]);
+        // 通过 dytes 回调告知更新完成后要重新运行的发起程序，避免 dytes 按清单
+        // name 猜测可执行文件；`--restarted` 让新实例跳过一次更新检查。
+        if let Ok(current) = std::env::current_exe() {
+            cmd.arg("--callback").arg(&current);
+            cmd.arg("--callback-arg").arg("--restarted");
+        }
         // dytes 按当前目录下的 dytes.json 识别被更新的应用。
         cmd.current_dir(paths::app_dir());
         #[cfg(windows)]
