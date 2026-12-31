@@ -104,8 +104,8 @@ piksel/
   "version": "1.1.43",
   "type": "core",
   "dependencies-core": { "cyctron": "1.0.24" },
-  "dependencies-sys": { "chatllm": "0.2.9", "ostfil": "1.0.5", "database": "1.0.6", "sysinfo": "0.1.3" },
-  "dependencies-web": { "init": "1.0.26", "pages": "1.0.2", "stylesheet": "1.2.8", "chat_ui": "1.0.20", "setting": "1.0.16" },
+  "dependencies-sys": { "chatllm": "?0.2.9", "ostfil": "?1.0.5", "database": "?1.0.6", "sysinfo": "?0.1.3" },
+  "dependencies-web": { "init": "1.0.26", "pages": "?1.0.2", "stylesheet": "?1.2.8", "chat_ui": "?1.0.20", "setting": "?1.0.16" },
   "exports": {
     "./target/release/piksel.exe": "piksel.exe"
   },
@@ -114,7 +114,7 @@ piksel/
 ```
 
 - `type`：Piksel 作为 `core` 包发布，发布路径为 `core/piksel/...`；仍使用 `app/` 路径的旧客户端需要 dytes 侧的兼容迁移。
-- `dependencies-core` / `dependencies-sys` / `dependencies-web`：安装时由 `dytes` 解析并拉取。
+- `dependencies-core` / `dependencies-sys` / `dependencies-web`：安装时由 `dytes` 解析并拉取；Piksel 只把 `cyctron`、`init` 作为强制依赖，其余以 `?` 标记为可选依赖（缺失时只提示、不阻塞启动）。
 - `dytes` 自身不是 Piksel 的依赖：它作为全局工具从 PATH 调用，因此不写入 `dependencies-*`。
 - `exports`：发布时把构建产物映射到包内路径。
 - `auto_update`：允许 `dytes update --gui` 在启动时自动检查更新。

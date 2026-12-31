@@ -4,7 +4,7 @@ use gtk::prelude::*;
 use winit::dpi::LogicalSize;
 use winit::event_loop::ActiveEventLoop;
 use winit::platform::x11::register_xlib_error_hook;
-use winit::window::Window;
+use winit::window::{Window, WindowLevel};
 
 /// GLXBadWindow 的 X11 错误码。
 const GLX_BAD_WINDOW: c_uchar = 170;
@@ -55,7 +55,8 @@ pub fn create_window(event_loop: &ActiveEventLoop) -> Result<Window, winit::erro
     let attrs = Window::default_attributes()
         .with_title("Piksel")
         .with_inner_size(LogicalSize::new(800.0, 600.0))
-        .with_min_inner_size(LogicalSize::new(600.0, 400.0));
+        .with_min_inner_size(LogicalSize::new(600.0, 400.0))
+        .with_window_level(WindowLevel::Normal);
     event_loop.create_window(attrs)
 }
 

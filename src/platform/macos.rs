@@ -2,7 +2,7 @@ use std::process::Command;
 
 use winit::dpi::LogicalSize;
 use winit::event_loop::ActiveEventLoop;
-use winit::window::Window;
+use winit::window::{Window, WindowLevel};
 
 /// 平台级初始化。macOS 无需额外处理。
 pub fn init() {}
@@ -22,7 +22,8 @@ pub fn create_window(event_loop: &ActiveEventLoop) -> Result<Window, winit::erro
     let attrs = Window::default_attributes()
         .with_title("Piksel")
         .with_inner_size(LogicalSize::new(1280.0, 800.0))
-        .with_min_inner_size(LogicalSize::new(600.0, 400.0));
+        .with_min_inner_size(LogicalSize::new(600.0, 400.0))
+        .with_window_level(WindowLevel::Normal);
     event_loop.create_window(attrs)
 }
 

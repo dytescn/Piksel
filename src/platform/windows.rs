@@ -1,7 +1,7 @@
 use winit::dpi::LogicalSize;
 use winit::event_loop::ActiveEventLoop;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
+use winit::window::{Window, WindowLevel};
 
 use windows::core::HSTRING;
 use windows::Win32::Foundation::HWND;
@@ -239,11 +239,35 @@ pub fn hide_window(window: &Window) {
 }
 
 pub fn create_window(event_loop: &ActiveEventLoop) -> Result<Window, winit::error::OsError> {
+    // 主窗口保持普通层级（Normal），不占用 TopMost 显示权限，避免挡住
+    // 系统文件选择框、更新窗口等原生对话框。
     let attrs = Window::default_attributes()
         .with_title("Piksel")
         .with_inner_size(LogicalSize::new(800.0, 600.0))
-        .with_min_inner_size(LogicalSize::new(600.0, 400.0));
-    event_loop.create_window(attrs)
+        .with_min_inner_size(LogicalSize::new(600.0, 400.0))
+        .with_window_level(WindowLevel::Normal);
+    let window = event_loop.create_window(attrs)?;
+    // 双保险：即使系统窗口样式带有置顶标记，也显式取消 TOPMOST。
+    if let Ok(handle) = window.window_handle() {
+        if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                SetWindowPos, HWND_NOTOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            };
+            let hwnd = HWND(win32.hwnd.get() as *mut core::ffi::c_void);
+            unsafe {
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_NOTOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
+        }
+    }
+    Ok(window)
 }
 
 /// 原生「是 / 否」对话框，返回用户是否选择「是」。
